@@ -4,26 +4,11 @@ import path from "path";
 
 import { prisma } from "@/app/lib/prisma";
 import { getAuthenticatedAdmin } from "@/app/lib/admin-auth";
+import { readUploadedImage } from "@/app/lib/image-upload";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
-function getFileExtension(file: File) {
-  if (file.type === "image/jpeg") {
-    return "jpg";
-  }
-
-  if (file.type === "image/png") {
-    return "png";
-  }
-
-  if (file.type === "image/webp") {
-    return "webp";
-  }
-
-  return "";
-}
 
 function getMimeType(fileName: string) {
   const extension = path.extname(fileName).toLowerCase();
@@ -316,12 +301,13 @@ export async function POST(
       );
     }
 
-    const extension = getFileExtension(uploadedFile);
+    // Check the file's contents, not just its label.
+    const image = await readUploadedImage(uploadedFile);
 
-    if (!extension) {
+    if (!image) {
       return NextResponse.json(
         {
-          message: "Unsupported image format.",
+          message: "This file is not a valid JPG, PNG or WebP image.",
         },
         {
           status: 400,
@@ -353,13 +339,11 @@ export async function POST(
        SAVE NEW FILE
     ===================================================== */
 
-    const fileName = `receipt-${Date.now()}.${extension}`;
+    const fileName = `receipt-${Date.now()}.${image.extension}`;
 
     const absoluteFilePath = path.join(uploadFolder, fileName);
 
-    const buffer = Buffer.from(await uploadedFile.arrayBuffer());
-
-    await fs.writeFile(absoluteFilePath, buffer);
+    await fs.writeFile(absoluteFilePath, image.buffer);
 
     newFilePath = absoluteFilePath;
 

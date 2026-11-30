@@ -2,6 +2,7 @@
 
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import AdminSidebar from "../../components/admin/AdminSidebar";
 
@@ -48,13 +49,31 @@ const OCCASION_LABELS: Record<OccasionType, string> = {
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-async function fetchBanners(date: string): Promise<BannersResponse> {
+/**
+ * The login lasts 2 hours. If it has run out while the page was open,
+ * go to the login page instead of showing "Unauthorized."
+ */
+type Router = ReturnType<typeof useRouter>;
+
+function redirectIfLoggedOut(response: Response, router: Router) {
+  if (response.status === 401) {
+    router.replace("/admin/login");
+    throw new Error("Your login has expired. Please log in again.");
+  }
+}
+
+async function fetchBanners(
+  date: string,
+  router: Router,
+): Promise<BannersResponse> {
   const query = date ? `?date=${encodeURIComponent(date)}` : "";
 
   const response = await fetch(`/api/admin/banners/${query}`, {
     credentials: "include",
     cache: "no-store",
   });
+
+  redirectIfLoggedOut(response, router);
 
   const data = (await response.json()) as BannersResponse;
 
@@ -76,6 +95,8 @@ function formatDate(value: string) {
 }
 
 export default function AdminBannersPage() {
+  const router = useRouter();
+
   // "" until the server tells us today's date (shop time zone).
   const [date, setDate] = useState("");
   const [today, setToday] = useState("");
@@ -100,7 +121,7 @@ export default function AdminBannersPage() {
       setLoading(true);
 
       try {
-        applyResponse(await fetchBanners(dateValue));
+        applyResponse(await fetchBanners(dateValue, router));
       } catch (loadError) {
         setError(
           loadError instanceof Error
@@ -111,7 +132,7 @@ export default function AdminBannersPage() {
         setLoading(false);
       }
     },
-    [applyResponse],
+    [applyResponse, router],
   );
 
   /* =====================================================
@@ -121,7 +142,7 @@ export default function AdminBannersPage() {
   useEffect(() => {
     let cancelled = false;
 
-    fetchBanners("")
+    fetchBanners("", router)
       .then((data) => {
         if (!cancelled) applyResponse(data);
       })
@@ -141,7 +162,7 @@ export default function AdminBannersPage() {
     return () => {
       cancelled = true;
     };
-  }, [applyResponse]);
+  }, [applyResponse, router]);
 
   function clearNotices() {
     setMessage("");
@@ -183,6 +204,8 @@ export default function AdminBannersPage() {
   }
 
   async function readJson(response: Response, fallback: string) {
+    redirectIfLoggedOut(response, router);
+
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {

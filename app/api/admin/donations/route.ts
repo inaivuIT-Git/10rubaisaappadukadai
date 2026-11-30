@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/app/lib/prisma";
+import { parseDateValue } from "@/app/lib/shop-date";
 import { getAuthenticatedAdmin } from "@/app/lib/admin-auth";
 
 import {
@@ -200,9 +201,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const foodOfferedDate = new Date(`${body.foodOfferedDate}T00:00:00.000Z`);
+    // Rejects impossible dates such as 2026-02-30.
+    const foodOfferedDate = parseDateValue(String(body.foodOfferedDate));
 
-    if (Number.isNaN(foodOfferedDate.getTime())) {
+    if (!foodOfferedDate) {
       return NextResponse.json(
         {
           message: "Invalid food offered date.",
@@ -268,11 +270,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      paymentReceivedDate = new Date(
-        `${body.paymentReceivedDate}T00:00:00.000Z`,
+      paymentReceivedDate = parseDateValue(
+        String(body.paymentReceivedDate),
       );
 
-      if (Number.isNaN(paymentReceivedDate.getTime())) {
+      if (!paymentReceivedDate) {
         return NextResponse.json(
           {
             message: "Invalid payment received date.",

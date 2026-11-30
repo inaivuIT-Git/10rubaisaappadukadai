@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 
 import { prisma } from "@/app/lib/prisma";
 import { getAuthenticatedAdmin } from "@/app/lib/admin-auth";
+import { readUploadedImage } from "@/app/lib/image-upload";
 
 import {
   DonationImageType,
@@ -26,22 +27,6 @@ const ALLOWED_TYPES = [
 /* =====================================================
    HELPERS
 ===================================================== */
-
-function getExtension(file: File) {
-  switch (file.type) {
-    case "image/jpeg":
-      return ".jpg";
-
-    case "image/png":
-      return ".png";
-
-    case "image/webp":
-      return ".webp";
-
-    default:
-      return null;
-  }
-}
 
 function getImageType(
   value: FormDataEntryValue | null
@@ -195,14 +180,15 @@ export async function POST(
       );
     }
 
-    const extension =
-      getExtension(fileValue);
+    // Check the file's contents, not just its label.
+    const uploadedImage =
+      await readUploadedImage(fileValue);
 
-    if (!extension) {
+    if (!uploadedImage) {
       return NextResponse.json(
         {
           message:
-            "Invalid image format.",
+            "This file is not a valid JPG, PNG or WebP image.",
         },
         {
           status: 400,
@@ -332,7 +318,7 @@ export async function POST(
       crypto.randomUUID();
 
     const fileName =
-      `image-${uniquePart}${extension}`;
+      `image-${uniquePart}.${uploadedImage.extension}`;
 
     const absoluteFilePath =
       path.join(
@@ -355,15 +341,9 @@ export async function POST(
        9. SAVE NEW PHYSICAL FILE
     ------------------------------------------------- */
 
-    const bytes =
-      await fileValue.arrayBuffer();
-
-    const buffer =
-      Buffer.from(bytes);
-
     await fs.writeFile(
       absoluteFilePath,
-      buffer
+      uploadedImage.buffer
     );
 
     /* -------------------------------------------------

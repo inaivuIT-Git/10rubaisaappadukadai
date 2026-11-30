@@ -3,6 +3,8 @@ import fs from "fs/promises";
 import path from "path";
 
 import { prisma } from "@/app/lib/prisma";
+import { readUploadedImage } from "@/app/lib/image-upload";
+import { parseDateValue } from "@/app/lib/shop-date";
 import { getAuthenticatedAdmin } from "@/app/lib/admin-auth";
 
 export const runtime = "nodejs";
@@ -19,37 +21,8 @@ const ALLOWED_MIME_TYPES = [
    HELPERS
 ===================================================== */
 
-function getFileExtension(file: File) {
-  if (file.type === "image/jpeg") {
-    return "jpg";
-  }
-
-  if (file.type === "image/png") {
-    return "png";
-  }
-
-  if (file.type === "image/webp") {
-    return "webp";
-  }
-
-  return "";
-}
-
-function parseMenuDate(value: string) {
-  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-
-  if (!datePattern.test(value)) {
-    return null;
-  }
-
-  const date = new Date(`${value}T00:00:00.000Z`);
-
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  return date;
-}
+/** "YYYY-MM-DD" to the stored date; null for impossible dates. */
+const parseMenuDate = parseDateValue;
 
 /* =====================================================
    GET DAILY MENUS
@@ -279,12 +252,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const extension = getFileExtension(uploadedFile);
+    // Check the file's contents, not just its label.
+    const image = await readUploadedImage(uploadedFile);
 
-    if (!extension) {
+    if (!image) {
       return NextResponse.json(
         {
-          message: "Unsupported image format.",
+          message:
+            "This file is not a valid JPG, PNG or WebP image.",
         },
         {
           status: 400,
@@ -346,20 +321,16 @@ export async function POST(request: NextRequest) {
     ===================================================== */
 
     const fileName =
-      `menu-${Date.now()}.${extension}`;
+      `menu-${Date.now()}.${image.extension}`;
 
     const absoluteFilePath = path.join(
       uploadFolder,
       fileName,
     );
 
-    const buffer = Buffer.from(
-      await uploadedFile.arrayBuffer(),
-    );
-
     await fs.writeFile(
       absoluteFilePath,
-      buffer,
+      image.buffer,
     );
 
     newFilePath = absoluteFilePath;
