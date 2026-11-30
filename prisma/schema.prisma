@@ -258,7 +258,17 @@ model DonationImage {
   fileName String
   filePath String
 
+  /**
+   * For BANNER images: display order among all banners
+   * on the same food-offered date (lowest first).
+   */
   sortOrder Int @default(1)
+
+  /**
+   * For BANNER images: true keeps the banner off the
+   * public website without deleting it.
+   */
+  isHidden Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

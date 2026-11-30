@@ -350,7 +350,7 @@ export default function AdminDashboardPage() {
                       }
                     </strong>
 
-                    <Link href="/admin/images">
+                    <Link href="/admin/banners">
                       Review Images
                     </Link>
 
@@ -382,7 +382,7 @@ export default function AdminDashboardPage() {
                       </p>
                     </div>
 
-                    <Link href="/admin/images">
+                    <Link href="/admin/banners">
                       Manage Images
                     </Link>
 

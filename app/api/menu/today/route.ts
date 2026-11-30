@@ -2,13 +2,12 @@ import fs from "fs/promises";
 import path from "path";
 
 import { prisma } from "@/app/lib/prisma";
+import { getShopToday } from "@/app/lib/shop-date";
 
 export const runtime = "nodejs";
 
 // Always look up the menu when asked, never at build time.
 export const dynamic = "force-dynamic";
-
-const SHOP_TIME_ZONE = "Asia/Kolkata";
 
 const CONTENT_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -22,21 +21,6 @@ type MenuImage = {
   contentType: string;
   etag: string;
 };
-
-/**
- * Today's date in the shop's time zone, as UTC midnight,
- * which is how the admin API stores menuDate.
- */
-function getShopToday() {
-  const ymd = new Intl.DateTimeFormat("en-CA", {
-    timeZone: SHOP_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-
-  return new Date(`${ymd}T00:00:00.000Z`);
-}
 
 /**
  * The latest active menu uploaded in /admin/menu, dated today

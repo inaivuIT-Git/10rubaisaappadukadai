@@ -389,7 +389,8 @@ export async function POST(
             filePath:
               internalFilePath,
 
-            sortOrder: 1,
+            // sortOrder is kept, so a replaced banner
+            // stays in the same position on the website.
           },
 
           select: {
@@ -403,6 +404,33 @@ export async function POST(
           },
         });
     } else {
+      /*
+       * New BANNER goes after the other banners
+       * on the same food-offered date.
+       */
+      let sortOrder = 1;
+
+      if (imageType === DonationImageType.BANNER) {
+        const lastBanner =
+          await prisma.donationImage.findFirst({
+            where: {
+              imageType: DonationImageType.BANNER,
+              donation: {
+                foodOfferedDate:
+                  donation.foodOfferedDate,
+              },
+            },
+            orderBy: {
+              sortOrder: "desc",
+            },
+            select: {
+              sortOrder: true,
+            },
+          });
+
+        sortOrder = (lastBanner?.sortOrder ?? 0) + 1;
+      }
+
       /*
        * FIRST IMAGE:
        * Create a new DB record.
@@ -421,7 +449,7 @@ export async function POST(
             filePath:
               internalFilePath,
 
-            sortOrder: 1,
+            sortOrder,
           },
 
           select: {

@@ -38,30 +38,30 @@ export default function MenuSection() {
             DONOR BANNER
         ===================================================== */}
 
-        <div className="menu-banner-block">
+        {/* Today's banners from the admin panel. The whole block,
+            heading included, is left out on days with no banner. */}
+        <Banner
+          className="menu-banner-block"
+          header={
+            <div className="menu-banner-heading">
 
-          <div className="menu-banner-heading">
+              <div>
+                <span className="menu-banner-label">
+                  ❤️ இன்றைய ஆதரவாளர்
+                </span>
 
-            <div>
-              <span className="menu-banner-label">
-                ❤️ இன்றைய ஆதரவாளர்
+                <h3>
+                  அன்புடன் பகிரப்படும் ஒரு சிறப்பான நாள்
+                </h3>
+              </div>
+
+              <span className="menu-banner-date">
+                இன்று
               </span>
 
-              <h3>
-                அன்புடன் பகிரப்படும் ஒரு சிறப்பான நாள்
-              </h3>
             </div>
-
-            <span className="menu-banner-date">
-              இன்று
-            </span>
-
-          </div>
-
-          {/* Existing dynamic banner component */}
-          <Banner />
-
-        </div>
+          }
+        />
 
 
         {/* =====================================================

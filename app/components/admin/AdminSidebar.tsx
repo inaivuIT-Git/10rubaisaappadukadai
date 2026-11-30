@@ -175,28 +175,17 @@ export default function AdminSidebar() {
           </Link>
 
           <Link
-            href="/admin/images?view=today"
-            className="admin-nav-link"
+            href="/admin/banners"
+            className={navClass(
+              "/admin/banners"
+            )}
           >
             <span className="admin-nav-icon">
               ▧
             </span>
 
             <span>
-              Today&apos;s Images
-            </span>
-          </Link>
-
-          <Link
-            href="/admin/images?view=pending"
-            className="admin-nav-link"
-          >
-            <span className="admin-nav-icon">
-              ◫
-            </span>
-
-            <span>
-              Pending Images
+              Donor Banners
             </span>
           </Link>
         </div>

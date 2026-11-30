@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import "../styles/Banner.css";
 
 type BannerItem = {
@@ -8,7 +8,14 @@ type BannerItem = {
   image: string;
 };
 
-export default function Banner() {
+type BannerProps = {
+  /** Shown above the banners, only when there are banners. */
+  header?: ReactNode;
+  /** Class for the wrapper around header and banners. */
+  className?: string;
+};
+
+export default function Banner({ header, className }: BannerProps) {
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -16,7 +23,7 @@ export default function Banner() {
   useEffect(() => {
     async function loadBanners() {
       try {
-        const response = await fetch("/api/banners", {
+        const response = await fetch("/api/banners/", {
           cache: "no-store",
         });
 
@@ -56,20 +63,15 @@ export default function Banner() {
     };
   }, [banners]);
 
-  useEffect(() => {
-    if (
-      banners.length > 0 &&
-      currentIndex >= banners.length
-    ) {
-      setCurrentIndex(0);
-    }
-  }, [banners, currentIndex]);
-
   if (loading || banners.length === 0) {
     return null;
   }
 
-  const currentBanner = banners[currentIndex];
+  // Stay in range if the banner list gets shorter.
+  const activeIndex =
+    currentIndex < banners.length ? currentIndex : 0;
+
+  const currentBanner = banners[activeIndex];
 
   function previousBanner() {
     setCurrentIndex((current) =>
@@ -88,58 +90,61 @@ export default function Banner() {
   }
 
   return (
-    <section className="banner-section">
-      <div className="banner-container">
-        <div className="banner-card">
-          <img
-            src={currentBanner.image}
-            alt={`Donor banner ${currentIndex + 1}`}
-            className="banner-image"
-          />
+    <div className={className}>
+      {header}
+      <section className="banner-section">
+        <div className="banner-container">
+          <div className="banner-card">
+            <img
+              src={currentBanner.image}
+              alt={`Donor banner ${activeIndex + 1}`}
+              className="banner-image"
+            />
+
+            {banners.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="banner-arrow banner-arrow-left"
+                  onClick={previousBanner}
+                  aria-label="Previous banner"
+                >
+                  ‹
+                </button>
+
+                <button
+                  type="button"
+                  className="banner-arrow banner-arrow-right"
+                  onClick={nextBanner}
+                  aria-label="Next banner"
+                >
+                  ›
+                </button>
+              </>
+            )}
+          </div>
 
           {banners.length > 1 && (
-            <>
-              <button
-                type="button"
-                className="banner-arrow banner-arrow-left"
-                onClick={previousBanner}
-                aria-label="Previous banner"
-              >
-                ‹
-              </button>
-
-              <button
-                type="button"
-                className="banner-arrow banner-arrow-right"
-                onClick={nextBanner}
-                aria-label="Next banner"
-              >
-                ›
-              </button>
-            </>
+            <div className="banner-dots">
+              {banners.map((banner, index) => (
+                <button
+                  key={banner.id}
+                  type="button"
+                  onClick={() =>
+                    setCurrentIndex(index)
+                  }
+                  className={
+                    index === activeIndex
+                      ? "banner-dot banner-dot-active"
+                      : "banner-dot"
+                  }
+                  aria-label={`Banner ${index + 1}`}
+                />
+              ))}
+            </div>
           )}
         </div>
-
-        {banners.length > 1 && (
-          <div className="banner-dots">
-            {banners.map((banner, index) => (
-              <button
-                key={banner.id}
-                type="button"
-                onClick={() =>
-                  setCurrentIndex(index)
-                }
-                className={
-                  index === currentIndex
-                    ? "banner-dot banner-dot-active"
-                    : "banner-dot"
-                }
-                aria-label={`Banner ${index + 1}`}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
