@@ -3,7 +3,10 @@ import Banner from "./Banner";
 import "../styles/MenuSection.css";
 
 export default function MenuSection() {
-  const menuImage = "/images/menu/today-menu.jpeg";
+  // Served from the menu uploaded in /admin/menu,
+  // falling back to /images/menu/today-menu.jpeg.
+  // (Trailing slash matches trailingSlash: true in next.config.ts.)
+  const menuImage = "/api/menu/today/";
 
   return (
     <section id="menu" className="menu-section">
