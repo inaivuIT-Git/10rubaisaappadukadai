@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import "../styles/LaunchGate.css";
 
 const LAUNCH_AT = new Date("2026-09-14T12:00:00+05:30").getTime();
@@ -29,6 +29,25 @@ function calculateTimeLeft(): TimeLeft {
   };
 }
 
+// The address does not change while this page is open, so there is
+// nothing to subscribe to.
+function subscribeToNothing() {
+  return () => {};
+}
+
+/**
+ * Read a value from the browser's address. On the server (and during
+ * hydration) it returns null, so the first render matches the
+ * server-rendered page, then React re-renders with the real value.
+ */
+function useLocationValue(read: (location: Location) => string) {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => read(window.location),
+    () => null,
+  );
+}
+
 function CountdownValue({ value, label }: { value: number; label: string }) {
   return (
     <div className="launch-countdown-item">
@@ -40,19 +59,16 @@ function CountdownValue({ value, label }: { value: number; label: string }) {
 
 export default function LaunchGate({ children }: { children: ReactNode }) {
   const [timeLeft, setTimeLeft] = useState<TimeLeft>(calculateTimeLeft);
-  const [preview, setPreview] = useState(false);
-  const [ceremonyPreview, setCeremonyPreview] = useState(false);
   const [ceremonyLaunched, setCeremonyLaunched] = useState(false);
 
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const isLocal =
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1";
+  const search = useLocationValue((location) => location.search);
+  const hostname = useLocationValue((location) => location.hostname);
 
-    setCeremonyPreview(url.searchParams.get("ceremony") === "1");
-    setPreview(isLocal || url.searchParams.get("preview") === "1");
-  }, []);
+  const params = new URLSearchParams(search ?? "");
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1";
+
+  const ceremonyPreview = params.get("ceremony") === "1";
+  const preview = isLocal || params.get("preview") === "1";
 
   useEffect(() => {
     if (preview || ceremonyPreview || timeLeft.launched) return;
@@ -134,7 +150,7 @@ export default function LaunchGate({ children }: { children: ReactNode }) {
               <strong>நண்பகல் 12:00 · இந்திய நேரம்</strong>
             </div>
             <p className="launch-english">
-              Countdown ends at 12:00 noon IST · The website opens with our little guest's ceremonial launch.
+              Countdown ends at 12:00 noon IST · The website opens with our little guest&apos;s ceremonial launch.
             </p>
           </>
         )}

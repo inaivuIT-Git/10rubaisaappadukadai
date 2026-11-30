@@ -169,46 +169,80 @@ export default function EditDonationPage() {
      LOAD DONATION
   ===================================================== */
 
-  const loadDonation = useCallback(async () => {
+  /**
+   * Fetch the donation without touching state. Throws an Error with
+   * a message to show if it cannot be loaded.
+   */
+  const fetchDonation = useCallback(async () => {
+    const response = await fetch(`/api/admin/donations/${donationId}`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.message ?? "Unable to load donation.");
+    }
+
+    return data.donation as DonationData;
+  }, [donationId]);
+
+  function showLoadError(error: unknown) {
+    console.error("Load donation error:", error);
+
+    setLoadError(
+      error instanceof Error ? error.message : "Unable to load donation.",
+    );
+  }
+
+  /** Reload after saving images. Keeps the page on screen meanwhile. */
+  async function loadDonation() {
+    try {
+      setDonation(await fetchDonation());
+      setLoadError("");
+    } catch (error) {
+      showLoadError(error);
+    }
+  }
+
+  // First load. A missing ID is shown while rendering (see PAGE STATES).
+  useEffect(() => {
     if (!donationId) {
-      setLoadError("Donation ID is missing.");
-
-      setLoading(false);
-
       return;
     }
 
-    try {
-      setLoading(true);
-      setLoadError("");
+    let cancelled = false;
 
-      const response = await fetch(`/api/admin/donations/${donationId}`, {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
+    fetchDonation()
+      .then((loaded) => {
+        if (!cancelled) {
+          setDonation(loaded);
+          setLoadError("");
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error("Load donation error:", error);
+
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load donation.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        setLoadError(data.message ?? "Unable to load donation.");
-
-        return;
-      }
-
-      setDonation(data.donation);
-    } catch (error) {
-      console.error("Load donation error:", error);
-
-      setLoadError("Unable to load donation.");
-    } finally {
-      setLoading(false);
-    }
-  }, [donationId]);
-
-  useEffect(() => {
-    loadDonation();
-  }, [loadDonation]);
+    return () => {
+      cancelled = true;
+    };
+  }, [donationId, fetchDonation]);
 
   /* =====================================================
      REFERENCE FILE SELECTION
@@ -428,7 +462,7 @@ export default function EditDonationPage() {
      PAGE STATES
   ===================================================== */
 
-  if (loading) {
+  if (loading && donationId) {
     return (
       <div className="admin-layout">
         <AdminSidebar />
@@ -444,7 +478,7 @@ export default function EditDonationPage() {
     );
   }
 
-  if (loadError || !donation) {
+  if (!donationId || loadError || !donation) {
     return (
       <div className="admin-layout">
         <AdminSidebar />
@@ -460,7 +494,10 @@ export default function EditDonationPage() {
                 <h1>Donation Not Available</h1>
 
                 <p>
-                  {loadError || "The requested donation could not be found."}
+                  {!donationId
+                    ? "Donation ID is missing."
+                    : loadError ||
+                      "The requested donation could not be found."}
                 </p>
               </div>
 

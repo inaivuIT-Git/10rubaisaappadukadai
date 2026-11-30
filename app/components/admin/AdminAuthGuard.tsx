@@ -43,55 +43,70 @@ export default function AdminAuthGuard({
   const router = useRouter();
   const pathname = usePathname();
 
-  const [admin, setAdmin] = useState<AdminUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const isLoginPage =
+    pathname === "/admin/login" || pathname === "/admin/login/";
+
+  // The result of the last session check, and which page it was for.
+  // Every admin page change re-checks the session; until the check for
+  // the current page is back, "Loading..." is shown, so a page never
+  // renders with a previous login's details.
+  const [checked, setChecked] = useState<{
+    pathname: string;
+    admin: AdminUser | null;
+  } | null>(null);
 
   useEffect(() => {
     // Login page is public
-    if (pathname === "/admin/login" || pathname === "/admin/login/") {
-      setLoading(false);
+    if (isLoginPage) {
       return;
     }
 
+    let cancelled = false;
+
     async function checkAuthentication() {
       try {
-        setLoading(true);
-
         const response = await fetch("/api/admin/auth/me", {
           method: "GET",
           credentials: "include",
           cache: "no-store",
         });
 
-        if (!response.ok) {
-          setAdmin(null);
+        const data = response.ok ? await response.json() : null;
+
+        if (cancelled) return;
+
+        setChecked({ pathname, admin: data?.admin ?? null });
+
+        if (!data?.admin) {
           router.replace("/admin/login");
-          return;
         }
-
-        const data = await response.json();
-
-        setAdmin(data.admin);
       } catch (error) {
         console.error(
           "Admin authentication error:",
           error
         );
 
-        setAdmin(null);
+        if (cancelled) return;
+
+        setChecked({ pathname, admin: null });
         router.replace("/admin/login");
-      } finally {
-        setLoading(false);
       }
     }
 
     checkAuthentication();
-  }, [pathname, router]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoginPage, pathname, router]);
 
   // Login page does not require authentication
-  if (pathname === "/admin/login" || pathname === "/admin/login/") {
+  if (isLoginPage) {
     return <>{children}</>;
   }
+
+  const loading = checked?.pathname !== pathname;
+  const admin = loading ? null : checked.admin;
 
   // Wait while checking session
   if (loading) {

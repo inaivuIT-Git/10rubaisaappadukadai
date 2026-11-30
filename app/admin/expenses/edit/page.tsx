@@ -51,20 +51,19 @@ export default function EditExpensePage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // A missing ID is shown while rendering.
     if (!expenseId) {
-      setError("Expense ID is missing.");
-      setLoading(false);
       return;
     }
 
     loadExpense(expenseId);
   }, [expenseId]);
 
+  // State is only set after the request, so this can run from an
+  // effect, and a reload after saving keeps any message on screen
+  // (for example "Expense updated, but receipt upload failed").
   async function loadExpense(id: string) {
     try {
-      setLoading(true);
-      setError("");
-
       const response = await fetch(`/api/admin/expenses/${id}`, {
         credentials: "include",
         cache: "no-store",
@@ -236,7 +235,7 @@ export default function EditExpensePage() {
     }
   }
 
-  if (loading) {
+  if (loading && expenseId) {
     return (
       <div className="admin-layout">
         <AdminSidebar />
@@ -258,7 +257,9 @@ export default function EditExpensePage() {
         <main className="admin-main">
           <div className="admin-main-container">
             <div className="edit-expense-error">
-              {error || "Expense not found."}
+              {!expenseId
+                ? "Expense ID is missing."
+                : error || "Expense not found."}
             </div>
 
             <Link href="/admin/expenses" className="edit-expense-back-button">

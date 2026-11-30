@@ -1,8 +1,9 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { getShopTodayValue } from "../../lib/shop-date";
 
 import "../../styles/AdminLayout.css";
 import "../../styles/AdminDailyMenu.css";
@@ -18,7 +19,8 @@ type DailyMenu = {
 };
 
 export default function DailyMenuPage() {
-  const [menuDate, setMenuDate] = useState("");
+  // Starts on today in India time, the same "today" the website uses.
+  const [menuDate, setMenuDate] = useState(getShopTodayValue);
   const [file, setFile] = useState<File | null>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -29,7 +31,7 @@ export default function DailyMenuPage() {
 
   const [loadingMenus, setLoadingMenus] = useState(true);
 
-  const [checkingDate, setCheckingDate] = useState(false);
+  const [checkingDate, setCheckingDate] = useState(true);
 
   const [saving, setSaving] = useState(false);
 
@@ -37,40 +39,38 @@ export default function DailyMenuPage() {
   const [error, setError] = useState("");
 
   /* =====================================================
-     TODAY
-  ===================================================== */
-
-  const todayValue = useMemo(() => {
-    const now = new Date();
-
-    const year = now.getFullYear();
-
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-
-    const day = String(now.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
-  }, []);
-
-  /* =====================================================
      INITIAL LOAD
   ===================================================== */
-
-  useEffect(() => {
-    setMenuDate(todayValue);
-  }, [todayValue]);
 
   useEffect(() => {
     loadMenus();
   }, []);
 
+  // Look up the selected date. An empty date needs no lookup; the
+  // notices below only show for a chosen date. A slower answer for a
+  // previously chosen date is ignored.
   useEffect(() => {
     if (!menuDate) {
-      setExistingMenu(null);
       return;
     }
 
-    loadMenuByDate(menuDate);
+    let cancelled = false;
+
+    fetchMenuForDate(menuDate)
+      .then((menu) => {
+        if (!cancelled) setExistingMenu(menu);
+      })
+      .catch((error) => {
+        console.error("Check menu date error:", error);
+        if (!cancelled) setExistingMenu(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingDate(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [menuDate]);
 
   useEffect(() => {
@@ -87,8 +87,6 @@ export default function DailyMenuPage() {
 
   async function loadMenus() {
     try {
-      setLoadingMenus(true);
-
       const response = await fetch("/api/admin/daily-menu", {
         method: "GET",
         credentials: "include",
@@ -117,32 +115,34 @@ export default function DailyMenuPage() {
      CHECK SELECTED DATE
   ===================================================== */
 
+  async function fetchMenuForDate(
+    dateValue: string,
+  ): Promise<DailyMenu | null> {
+    const response = await fetch(
+      `/api/admin/daily-menu?date=${encodeURIComponent(dateValue)}`,
+      {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      },
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to check menu date.");
+    }
+
+    return data.menu ?? null;
+  }
+
   async function loadMenuByDate(dateValue: string) {
     try {
-      setCheckingDate(true);
-
-      const response = await fetch(
-        `/api/admin/daily-menu?date=${encodeURIComponent(dateValue)}`,
-        {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to check menu date.");
-      }
-
-      setExistingMenu(data.menu ?? null);
+      setExistingMenu(await fetchMenuForDate(dateValue));
     } catch (error) {
       console.error("Check menu date error:", error);
 
       setExistingMenu(null);
-    } finally {
-      setCheckingDate(false);
     }
   }
 
@@ -327,6 +327,7 @@ export default function DailyMenuPage() {
                     value={menuDate}
                     onChange={(event) => {
                       setMenuDate(event.target.value);
+                      setCheckingDate(event.target.value !== "");
 
                       setMessage("");
                       setError("");
@@ -340,7 +341,7 @@ export default function DailyMenuPage() {
                     </span>
                   )}
 
-                  {!checkingDate && existingMenu && (
+                  {!checkingDate && menuDate && existingMenu && (
                     <div className="daily-menu-existing">
                       A menu is already uploaded for this date. Uploading a new
                       image will replace it.
