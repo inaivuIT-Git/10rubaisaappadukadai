@@ -1,0 +1,241 @@
+/* =====================================================
+   USER MANAGEMENT PAGE
+   (header, cards, fields, notices and status pills come
+   from AdminDailyMenu.css)
+===================================================== */
+
+.users-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+}
+
+.users-form .daily-menu-actions {
+  grid-column: 1 / -1;
+}
+
+/* Text fields and selects, matching the date field on the menu page. */
+.users-form input,
+.users-manage input,
+.users-form select,
+.users-controls select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+
+  background: #ffffff;
+  color: #263d2e;
+
+  border: 1px solid #cfdccf;
+  border-radius: 8px;
+
+  outline: none;
+
+  font: inherit;
+  font-size: 15px;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.users-controls select {
+  width: auto;
+  min-height: 40px;
+}
+
+.users-form input:focus,
+.users-manage input:focus,
+.users-form select:focus,
+.users-controls select:focus {
+  border-color: #2d7037;
+
+  box-shadow:
+    0 0 0 3px rgba(45, 112, 55, 0.1);
+}
+
+.users-form input::placeholder,
+.users-manage input::placeholder {
+  color: #98a39b;
+}
+
+.users-password-row {
+  display: flex;
+  gap: 8px;
+}
+
+.users-password-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.users-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+
+  background: #ffffff;
+  color: #1f5d30;
+
+  border: 1px solid #cfe0c9;
+  border-radius: 8px;
+
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  cursor: pointer;
+}
+
+.users-secondary-button:hover:not(:disabled) {
+  background: #f3f9f1;
+}
+
+.users-secondary-button.danger {
+  color: #b42318;
+  border-color: #fecaca;
+}
+
+.users-secondary-button.danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.users-secondary-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* LIST */
+
+.users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.users-row {
+  padding: 16px 18px;
+
+  background: #ffffff;
+
+  border: 1px solid #dce8d6;
+  border-radius: 12px;
+}
+
+.users-row.inactive {
+  background: #f7f8f7;
+}
+
+.users-row.inactive .users-identity {
+  opacity: 0.65;
+}
+
+.users-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.users-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.users-identity strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: #1d2b22;
+  font-size: 16px;
+}
+
+.users-identity span {
+  color: #4b5a50;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.users-identity small {
+  color: #7a857d;
+  font-size: 12px;
+}
+
+.users-you {
+  padding: 2px 8px;
+
+  background: #1f5d30;
+  color: #ffffff !important;
+
+  border-radius: 999px;
+
+  font-size: 11px !important;
+  font-weight: 700;
+}
+
+.users-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.users-controls select:disabled {
+  background: #f1f3f1;
+  color: #6b756e;
+  cursor: not-allowed;
+}
+
+.users-manage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 20px;
+  margin-top: 16px;
+  padding-top: 16px;
+
+  border-top: 1px solid #e6efe2;
+}
+
+.users-manage-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.users-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+
+/* MOBILE */
+
+@media (max-width: 760px) {
+  .users-form,
+  .users-manage {
+    grid-template-columns: 1fr;
+  }
+
+  .users-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

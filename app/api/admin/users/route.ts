@@ -3,6 +3,11 @@ import bcrypt from "bcrypt";
 
 import { prisma } from "@/app/lib/prisma";
 import { requireSuperAdmin } from "@/app/lib/admin-auth";
+import {
+  checkPassword,
+  normaliseEmail,
+  normaliseName,
+} from "@/app/lib/admin-users";
 import { AdminRole } from "@/app/generated/prisma/client";
 
 // =====================================================
@@ -81,10 +86,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    let body: Record<string, unknown>;
 
-    const name = body.name?.trim();
-    const email = body.email?.trim().toLowerCase();
+    try {
+      body = (await request.json()) ?? {};
+    } catch {
+      return NextResponse.json(
+        {
+          message: "Invalid request body.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const name = normaliseName(body.name);
+    const email = normaliseEmail(body.email);
     const password = body.password;
     const role = body.role;
 
@@ -95,7 +113,8 @@ export async function POST(request: Request) {
     if (!name || !email || !password || !role) {
       return NextResponse.json(
         {
-          message: "Name, email, password and role are required.",
+          message:
+            "Name, a valid email, password and role are required.",
         },
         {
           status: 400,
@@ -125,10 +144,12 @@ export async function POST(request: Request) {
     // Password requirement
     // -------------------------------------------------
 
-    if (password.length < 8) {
+    const passwordProblem = checkPassword(password);
+
+    if (passwordProblem) {
       return NextResponse.json(
         {
-          message: "Password must contain at least 8 characters.",
+          message: passwordProblem,
         },
         {
           status: 400,
@@ -161,7 +182,7 @@ export async function POST(request: Request) {
     // Hash password
     // -------------------------------------------------
 
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(password as string, 12);
 
     // -------------------------------------------------
     // Create user

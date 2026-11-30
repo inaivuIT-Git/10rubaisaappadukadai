@@ -620,3 +620,239 @@ describe("donor banners", () => {
     assert.equal(again.status, 404);
   });
 });
+
+/* ---------------------------------------------------------------
+   User management
+--------------------------------------------------------------- */
+
+describe("user management", () => {
+  const userEmail = `e2e.user.${RUN}@example.test`;
+  const firstPassword = "first-pass-1234";
+  const secondPassword = "second-pass-5678";
+
+  let userId: string;
+  let myId: string;
+
+  async function loginAs(email: string, password: string) {
+    const response = await fetch(`${BASE_URL}/api/admin/auth/login/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    return {
+      status: response.status,
+      cookie: (response.headers.get("set-cookie") ?? "").split(";")[0],
+    };
+  }
+
+  async function asUser(userCookie: string, method: string, urlPath: string) {
+    return fetch(`${BASE_URL}${urlPath}`, {
+      method,
+      headers: { Cookie: userCookie },
+    });
+  }
+
+  function patchUser(id: string, json: unknown) {
+    return api("PATCH", `/api/admin/users/${id}/`, { json });
+  }
+
+  before(async () => {
+    const me = await api("GET", "/api/admin/auth/me/");
+    myId = (await me.json()).admin.id;
+  });
+
+  it("requires login", async () => {
+    const list = await api("GET", "/api/admin/users/", { auth: false });
+    const patch = await api("PATCH", "/api/admin/users/x/", {
+      auth: false,
+      json: {},
+    });
+
+    assert.equal(list.status, 401);
+    assert.equal(patch.status, 401);
+  });
+
+  it("validates new users", async () => {
+    const base = { name: "E2E User", role: "ADMIN", password: firstPassword };
+
+    const cases: [Record<string, unknown>, number][] = [
+      [{ ...base, email: "not-an-email" }, 400],
+      [{ ...base, email: userEmail, password: "short" }, 400],
+      [{ ...base, email: userEmail, password: " padded-password " }, 400],
+      [{ ...base, email: userEmail, password: "x".repeat(73) }, 400],
+      [{ ...base, email: userEmail, role: "OWNER" }, 400],
+      [{ ...base, email: userEmail, name: "   " }, 400],
+    ];
+
+    for (const [json, status] of cases) {
+      const response = await api("POST", "/api/admin/users/", { json });
+      assert.equal(response.status, status, JSON.stringify(json));
+    }
+
+    const badBody = await fetch(`${BASE_URL}/api/admin/users/`, {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: "{not json",
+    });
+    assert.equal(badBody.status, 400);
+  });
+
+  it("creates an Admin, storing the email in lower case", async () => {
+    const response = await api("POST", "/api/admin/users/", {
+      json: {
+        name: "E2E User",
+        email: userEmail.toUpperCase(),
+        role: "ADMIN",
+        password: firstPassword,
+      },
+    });
+
+    assert.equal(response.status, 201);
+
+    const { user } = await response.json();
+    userId = user.id;
+
+    assert.equal(user.email, userEmail);
+    assert.equal(user.role, "ADMIN");
+    assert.equal(user.passwordHash, undefined, "never return the hash");
+
+    const duplicate = await api("POST", "/api/admin/users/", {
+      json: {
+        name: "Again",
+        email: userEmail,
+        role: "ADMIN",
+        password: firstPassword,
+      },
+    });
+    assert.equal(duplicate.status, 409);
+  });
+
+  it("never returns password hashes in the list", async () => {
+    const response = await api("GET", "/api/admin/users/");
+    const { users } = await response.json();
+
+    assert.ok(users.some((u: { id: string }) => u.id === userId));
+    assert.ok(users.every((u: object) => !("passwordHash" in u)));
+  });
+
+  it("the new Admin can log in (any email case) and use the panel, but not manage users", async () => {
+    const login = await loginAs(userEmail.toUpperCase(), firstPassword);
+    assert.equal(login.status, 200);
+
+    const banners = await asUser(login.cookie, "GET", "/api/admin/banners/");
+    const users = await asUser(login.cookie, "GET", "/api/admin/users/");
+
+    assert.equal(banners.status, 200);
+    assert.equal(users.status, 403);
+
+    const selfPromote = await fetch(`${BASE_URL}/api/admin/users/${userId}/`, {
+      method: "PATCH",
+      headers: { Cookie: login.cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "SUPER_ADMIN" }),
+    });
+    assert.equal(selfPromote.status, 403);
+  });
+
+  it("deactivating locks the user out at once, including open sessions", async () => {
+    const login = await loginAs(userEmail, firstPassword);
+    assert.equal(login.status, 200);
+
+    const deactivate = await patchUser(userId, { isActive: false });
+    assert.equal(deactivate.status, 200);
+
+    const sameSession = await asUser(login.cookie, "GET", "/api/admin/banners/");
+    assert.equal(sameSession.status, 401);
+
+    const again = await loginAs(userEmail, firstPassword);
+    assert.equal(again.status, 401);
+
+    const reactivate = await patchUser(userId, { isActive: true });
+    assert.equal(reactivate.status, 200);
+
+    assert.equal((await loginAs(userEmail, firstPassword)).status, 200);
+  });
+
+  it("promoting and demoting takes effect at once", async () => {
+    const login = await loginAs(userEmail, firstPassword);
+
+    assert.equal((await patchUser(userId, { role: "SUPER_ADMIN" })).status, 200);
+    assert.equal(
+      (await asUser(login.cookie, "GET", "/api/admin/users/")).status,
+      200,
+    );
+
+    assert.equal((await patchUser(userId, { role: "ADMIN" })).status, 200);
+    assert.equal(
+      (await asUser(login.cookie, "GET", "/api/admin/users/")).status,
+      403,
+    );
+  });
+
+  it("resets another user's password", async () => {
+    const response = await patchUser(userId, { password: secondPassword });
+    assert.equal(response.status, 200);
+
+    assert.equal((await loginAs(userEmail, firstPassword)).status, 401);
+    assert.equal((await loginAs(userEmail, secondPassword)).status, 200);
+  });
+
+  it("renames a user", async () => {
+    const response = await patchUser(userId, { name: "  E2E Renamed  " });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).user.name, "E2E Renamed");
+  });
+
+  it("rejects bad updates", async () => {
+    assert.equal((await patchUser(userId, {})).status, 400);
+    assert.equal((await patchUser(userId, { isActive: "no" })).status, 400);
+    assert.equal((await patchUser(userId, { role: "OWNER" })).status, 400);
+    assert.equal((await patchUser(userId, { password: "short" })).status, 400);
+    assert.equal((await patchUser(userId, { name: "" })).status, 400);
+    assert.equal(
+      (await patchUser("00000000-0000-0000-0000-000000000000", { name: "X" }))
+        .status,
+      404,
+    );
+  });
+
+  it("stops you locking yourself out", async () => {
+    assert.equal((await patchUser(myId, { isActive: false })).status, 403);
+    assert.equal((await patchUser(myId, { role: "ADMIN" })).status, 403);
+
+    // Still a working Super Admin afterwards.
+    assert.equal((await api("GET", "/api/admin/users/")).status, 200);
+  });
+
+  it("needs your current password to change your own", async () => {
+    const missing = await patchUser(myId, { password: "a-new-password-1" });
+    const wrong = await patchUser(myId, {
+      password: "a-new-password-1",
+      currentPassword: "not-my-password",
+    });
+
+    assert.equal(missing.status, 403);
+    assert.equal(wrong.status, 403);
+
+    const temporary = "temporary-pass-42";
+
+    const changed = await patchUser(myId, {
+      password: temporary,
+      currentPassword: PASSWORD,
+    });
+    assert.equal(changed.status, 200);
+
+    try {
+      assert.equal((await loginAs(EMAIL!, temporary)).status, 200);
+    } finally {
+      // Put the original password back for the next run.
+      const restore = await patchUser(myId, {
+        password: PASSWORD,
+        currentPassword: temporary,
+      });
+      assert.equal(restore.status, 200);
+    }
+
+    assert.equal((await loginAs(EMAIL!, PASSWORD!)).status, 200);
+  });
+});

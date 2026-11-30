@@ -24,7 +24,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const email = body.email?.trim();
+    // Accounts are stored with lower-case emails.
+    const email = body.email?.trim().toLowerCase();
     const password = body.password;
 
     // -----------------------------------------
